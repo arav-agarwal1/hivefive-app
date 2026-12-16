@@ -218,6 +218,9 @@ The frontend is a static Vite build (Vercel or Netlify; configs included) and th
 - **Chat is polled**, not pushed (TanStack Query refetches every 3 s).
 - **Gallery sentiment** uses Cloud Vision only when Google Cloud credentials are configured; otherwise it stores a fixed mock score.
 - This is a student project: there are no automated tests, and the code favors verbose logging over hardening.
+- Several read endpoints (`GET /hives/:id`, `/events/:id`, `/events/hive/:hiveId`, `/media/...`, `/users/:id`) return data to any signed-in user without checking hive membership, and `PUT /events/:id` applies the request body directly. Add membership checks and a field whitelist before deploying for real users.
+- Firebase Storage rules let any authenticated user read and write any hive's media; scope them to hive members.
+- Some error responses include internal error messages, and there is no rate limiting or `helmet`.
 
 ## Privacy note
 
