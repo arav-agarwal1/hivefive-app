@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Environment files (keep the .env.example templates)
+.env
+.env.*
+!.env.example
+
+# Service-account / admin credentials
+firebase-admin-sdk.json
+*-admin-sdk*.json
+*service-account*.json
+credentials.json
+
+# Build output and caches
+dist/
+build/
+coverage/
+.nyc_output/
+.vite/
+.cache/
+.firebase/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Local-only notes
+*.local.md
+*.bak
+
+# Optional self-hosted face-api.js weights (download separately)
+frontend/public/models/

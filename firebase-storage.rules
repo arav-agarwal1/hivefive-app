@@ -1,0 +1,74 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Profile photos - users can only upload/update their own profile photo
+    match /profile-photos/{userId}/{fileName} {
+      // Allow read access to all authenticated users
+      allow read: if request.auth != null;
+      
+      // Allow write access only to the user themselves
+      allow write: if request.auth != null && request.auth.uid == userId
+                   && request.resource.size < 5 * 1024 * 1024 // 5MB limit
+                   && request.resource.contentType.matches('image/.*');
+      
+      // Allow delete only by the user themselves
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Hive media - users can upload to hives they belong to
+    // Support both flat structure (hive-media/{hiveId}/{fileName}) and nested structure (hive-media/{hiveId}/{eventId}/{fileName})
+    match /hive-media/{hiveId}/{fileName} {
+      // Allow read access to all authenticated users
+      allow read: if request.auth != null;
+      
+      // Allow write access to authenticated users (hive membership checked in backend)
+      allow write: if request.auth != null
+                   && request.resource.size < 50 * 1024 * 1024 // 50MB limit for videos
+                   && (request.resource.contentType.matches('image/.*') || 
+                       request.resource.contentType.matches('video/.*'));
+      
+      // Allow delete only by uploader (checked in backend)
+      allow delete: if request.auth != null;
+    }
+    
+    // Hive media with event ID (nested structure) - users can upload to event galleries
+    match /hive-media/{hiveId}/{eventId}/{fileName} {
+      // Allow read access to all authenticated users
+      allow read: if request.auth != null;
+      
+      // Allow write access to authenticated users (hive membership checked in backend)
+      allow write: if request.auth != null
+                   && request.resource.size < 50 * 1024 * 1024 // 50MB limit for videos
+                   && (request.resource.contentType.matches('image/.*') || 
+                       request.resource.contentType.matches('video/.*'));
+      
+      // Allow delete only by uploader (checked in backend)
+      allow delete: if request.auth != null;
+    }
+    
+    // Reaction videos - users can upload reactions to events
+    match /reactions/{hiveId}/{eventId}/{fileName} {
+      // Allow read access to all authenticated users
+      allow read: if request.auth != null;
+      
+      // Allow write access to authenticated users (hive membership checked in backend)
+      // Made content type check more lenient to handle various video formats
+      allow write: if request.auth != null
+                   && request.resource.size < 10 * 1024 * 1024 // 10MB limit for reaction videos
+                   && (request.resource.contentType.matches('video/.*') || 
+                       request.resource.contentType == 'video/webm' ||
+                       request.resource.contentType == 'video/mp4' ||
+                       request.resource.contentType == 'video/quicktime');
+      
+      // Allow delete only by uploader (checked in backend)
+      allow delete: if request.auth != null;
+    }
+    
+    // Default deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
+

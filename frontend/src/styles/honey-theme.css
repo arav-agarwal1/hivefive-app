@@ -1,0 +1,1317 @@
+/* Honey and Hive Theme Styles */
+
+/* Color Variables - Based on Figma Design with More Variation */
+:root {
+  --background: #D4A574;
+  --foreground: #2D1B00;
+  --card: rgba(245, 230, 211, 0.4);
+  --card-foreground: #2D1B00;
+  --primary: #C17D3A;
+  --primary-foreground: #2D1B00;
+  --secondary: #E6C896;
+  --secondary-foreground: #2D1B00;
+  --muted: #E6C896;
+  --muted-foreground: #6B4E00;
+  --accent: #D9A566;
+  --border: rgba(45, 27, 0, 0.2);
+  
+  /* Honey Color Palette - More Variation */
+  --honey-gold: #FFC30B;
+  --honey-gold-light: #FFD700;
+  --honey-gold-dark: #E6B800;
+  --honey-amber: #FF8C00;
+  --honey-amber-light: #FFA500;
+  --honey-amber-dark: #E67E00;
+  --honey-orange: #FF7F50;
+  --honey-orange-light: #FFA07A;
+  --honey-orange-dark: #E66F40;
+  --honey-brown: #2D1B00;
+  --honey-brown-light: #4A2C2A;
+  --honey-brown-dark: #1A0F00;
+  --honey-light: #F5E6D3;
+  --honey-light-warm: #FFF8DC;
+  --honey-light-cool: #F5F5DC;
+  --honey-dark: #8B4513;
+  --honey-dark-light: #A0522D;
+  --honey-dark-dark: #654321;
+  --honey-amber-dark: #C17D3A;
+  --honey-cream: #FFFACD;
+  --honey-yellow: #FFEB3B;
+  --honey-mustard: #FFC107;
+  --honey-caramel: #D2691E;
+  --honey-toffee: #B8860B;
+}
+
+/* Honey Drip Text Animation */
+@keyframes honeyDrip {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(2px);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(4px);
+    opacity: 0.85;
+  }
+}
+
+@keyframes honeyDripForm {
+  0%, 100% {
+    transform: translateY(0) scaleY(1);
+  }
+  25% {
+    transform: translateY(1px) scaleY(1.05);
+  }
+  50% {
+    transform: translateY(2px) scaleY(1.1);
+  }
+  75% {
+    transform: translateY(1px) scaleY(1.05);
+  }
+}
+
+/* Buzzing Animation */
+@keyframes buzz {
+  0%, 100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  10% {
+    transform: translate(-2px, 1px) rotate(-0.5deg);
+  }
+  20% {
+    transform: translate(2px, -1px) rotate(0.5deg);
+  }
+  30% {
+    transform: translate(-1px, 2px) rotate(-0.5deg);
+  }
+  40% {
+    transform: translate(1px, -2px) rotate(0.5deg);
+  }
+  50% {
+    transform: translate(-2px, 1px) rotate(-0.5deg);
+  }
+  60% {
+    transform: translate(2px, -1px) rotate(0.5deg);
+  }
+  70% {
+    transform: translate(-1px, 2px) rotate(-0.5deg);
+  }
+  80% {
+    transform: translate(1px, -2px) rotate(0.5deg);
+  }
+  90% {
+    transform: translate(-2px, 1px) rotate(-0.5deg);
+  }
+}
+
+/* Flying Bee Animation - Path 1 (Top-Left to Bottom-Right) */
+@keyframes flyPath1 {
+  0% {
+    transform: translate(0vw, 0vh) rotate(-45deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 50vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(100vw, 100vh) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 2 (Bottom-Right to Top-Left) */
+@keyframes flyPath2 {
+  0% {
+    transform: translate(100vw, 100vh) rotate(225deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 50vh) rotate(180deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0vw, 0vh) rotate(135deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 3 (Left to Right, Curved) */
+@keyframes flyPath3 {
+  0% {
+    transform: translate(-50px, 25vh) rotate(-30deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(25vw, 15vh) rotate(0deg);
+  }
+  50% {
+    transform: translate(50vw, 35vh) rotate(30deg);
+  }
+  75% {
+    transform: translate(75vw, 25vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), 40vh) rotate(30deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 4 (Right to Left, Curved) */
+@keyframes flyPath4 {
+  0% {
+    transform: translate(calc(100vw + 50px), 75vh) rotate(210deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(75vw, 85vh) rotate(180deg);
+  }
+  50% {
+    transform: translate(50vw, 65vh) rotate(150deg);
+  }
+  75% {
+    transform: translate(25vw, 75vh) rotate(180deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50px, 55vh) rotate(150deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 5 (Diagonal Top-Left to Bottom-Right) */
+@keyframes flyPath5 {
+  0% {
+    transform: translate(-50px, -50px) rotate(-45deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 50vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), calc(100vh + 50px)) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 6 (Diagonal Bottom-Right to Top-Left) */
+@keyframes flyPath6 {
+  0% {
+    transform: translate(calc(100vw + 50px), calc(100vh + 50px)) rotate(225deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 50vh) rotate(180deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50px, -50px) rotate(135deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Styles */
+.flying-bee {
+  position: fixed;
+  width: 50px;
+  height: 50px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* Varying bee sizes for visual interest */
+.flying-bee-1, .flying-bee-5, .flying-bee-9, .flying-bee-13, .flying-bee-17 {
+  width: 45px;
+  height: 45px;
+}
+
+.flying-bee-3, .flying-bee-7, .flying-bee-11, .flying-bee-15, .flying-bee-19 {
+  width: 55px;
+  height: 55px;
+}
+
+.flying-bee-2, .flying-bee-6, .flying-bee-10, .flying-bee-14, .flying-bee-18 {
+  width: 48px;
+  height: 48px;
+}
+
+.flying-bee img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+.flying-bee-1 {
+  animation: flyPath1 20s infinite;
+  animation-delay: 0s;
+}
+
+.flying-bee-2 {
+  animation: flyPath2 25s infinite;
+  animation-delay: 3s;
+}
+
+.flying-bee-3 {
+  animation: flyPath3 18s infinite;
+  animation-delay: 6s;
+}
+
+.flying-bee-4 {
+  animation: flyPath4 22s infinite;
+  animation-delay: 9s;
+}
+
+.flying-bee-5 {
+  animation: flyPath5 24s infinite;
+  animation-delay: 12s;
+}
+
+.flying-bee-6 {
+  animation: flyPath6 19s infinite;
+  animation-delay: 15s;
+}
+
+/* Flying Bee Animation - Path 7 (Horizontal Top) */
+@keyframes flyPath7 {
+  0% {
+    transform: translate(-50px, 5vh) rotate(-90deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 5vh) rotate(-90deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), 5vh) rotate(-90deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 8 (Horizontal Bottom) */
+@keyframes flyPath8 {
+  0% {
+    transform: translate(calc(100vw + 50px), 95vh) rotate(90deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 95vh) rotate(90deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50px, 95vh) rotate(90deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 9 (Vertical Left) */
+@keyframes flyPath9 {
+  0% {
+    transform: translate(5vw, -50px) rotate(0deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(5vw, 50vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(5vw, calc(100vh + 50px)) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 10 (Vertical Right) */
+@keyframes flyPath10 {
+  0% {
+    transform: translate(95vw, calc(100vh + 50px)) rotate(180deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(95vw, 50vh) rotate(180deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(95vw, -50px) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 11 (S-Shaped Curve) */
+@keyframes flyPath11 {
+  0% {
+    transform: translate(-50px, 15vh) rotate(-45deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(25vw, 25vh) rotate(0deg);
+  }
+  50% {
+    transform: translate(50vw, 15vh) rotate(45deg);
+  }
+  75% {
+    transform: translate(75vw, 25vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), 15vh) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 12 (Zigzag) */
+@keyframes flyPath12 {
+  0% {
+    transform: translate(-50px, 65vh) rotate(-30deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  33% {
+    transform: translate(33vw, 45vh) rotate(30deg);
+  }
+  66% {
+    transform: translate(66vw, 65vh) rotate(-30deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), 45vh) rotate(30deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 13 (Circular Arc Top) */
+@keyframes flyPath13 {
+  0% {
+    transform: translate(15vw, -50px) rotate(-60deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  33% {
+    transform: translate(50vw, 10vh) rotate(0deg);
+  }
+  66% {
+    transform: translate(85vw, 2vh) rotate(60deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), 8vh) rotate(90deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 14 (Circular Arc Bottom) */
+@keyframes flyPath14 {
+  0% {
+    transform: translate(85vw, calc(100vh + 50px)) rotate(240deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  33% {
+    transform: translate(50vw, 90vh) rotate(180deg);
+  }
+  66% {
+    transform: translate(15vw, 98vh) rotate(120deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50px, 92vh) rotate(90deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 15 (Quick Diagonal) */
+@keyframes flyPath15 {
+  0% {
+    transform: translate(-50px, 80vh) rotate(-60deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 20vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), -50px) rotate(60deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 16 (Slow Wide Arc) */
+@keyframes flyPath16 {
+  0% {
+    transform: translate(calc(100vw + 50px), 35vh) rotate(120deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(75vw, 55vh) rotate(90deg);
+  }
+  50% {
+    transform: translate(50vw, 70vh) rotate(60deg);
+  }
+  75% {
+    transform: translate(25vw, 55vh) rotate(30deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50px, 35vh) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 17 (Middle Horizontal) */
+@keyframes flyPath17 {
+  0% {
+    transform: translate(-50px, 50vh) rotate(-90deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 50vh) rotate(-90deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(100vw + 50px), 50vh) rotate(-90deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 18 (Middle Vertical) */
+@keyframes flyPath18 {
+  0% {
+    transform: translate(50vw, -50px) rotate(0deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(50vw, 50vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(50vw, calc(100vh + 50px)) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 19 (Quarter Circle) */
+@keyframes flyPath19 {
+  0% {
+    transform: translate(10vw, 10vh) rotate(-135deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(30vw, 20vh) rotate(-90deg);
+  }
+  50% {
+    transform: translate(50vw, 40vh) rotate(-45deg);
+  }
+  75% {
+    transform: translate(70vw, 65vh) rotate(0deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(90vw, 90vh) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+/* Flying Bee Animation - Path 20 (Reverse Quarter Circle) */
+@keyframes flyPath20 {
+  0% {
+    transform: translate(90vw, 90vh) rotate(225deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(70vw, 80vh) rotate(180deg);
+  }
+  50% {
+    transform: translate(50vw, 60vh) rotate(135deg);
+  }
+  75% {
+    transform: translate(30vw, 40vh) rotate(90deg);
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(10vw, 20vh) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+.flying-bee-7 {
+  animation: flyPath7 16s infinite;
+  animation-delay: 1s;
+}
+
+.flying-bee-8 {
+  animation: flyPath8 21s infinite;
+  animation-delay: 4s;
+}
+
+.flying-bee-9 {
+  animation: flyPath9 17s infinite;
+  animation-delay: 7s;
+}
+
+.flying-bee-10 {
+  animation: flyPath10 23s infinite;
+  animation-delay: 10s;
+}
+
+.flying-bee-11 {
+  animation: flyPath11 19s infinite;
+  animation-delay: 13s;
+}
+
+.flying-bee-12 {
+  animation: flyPath12 18s infinite;
+  animation-delay: 2s;
+}
+
+.flying-bee-13 {
+  animation: flyPath13 20s infinite;
+  animation-delay: 5s;
+}
+
+.flying-bee-14 {
+  animation: flyPath14 22s infinite;
+  animation-delay: 8s;
+}
+
+.flying-bee-15 {
+  animation: flyPath15 15s infinite;
+  animation-delay: 11s;
+}
+
+.flying-bee-16 {
+  animation: flyPath16 26s infinite;
+  animation-delay: 14s;
+}
+
+.flying-bee-17 {
+  animation: flyPath17 14s infinite;
+  animation-delay: 0.5s;
+}
+
+.flying-bee-18 {
+  animation: flyPath18 19s infinite;
+  animation-delay: 3.5s;
+}
+
+.flying-bee-19 {
+  animation: flyPath19 24s infinite;
+  animation-delay: 6.5s;
+}
+
+.flying-bee-20 {
+  animation: flyPath20 21s infinite;
+  animation-delay: 9.5s;
+}
+
+/* Pulsing Glow Animation */
+@keyframes honeyPulse {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(255, 195, 11, 0.5),
+                0 0 20px rgba(255, 195, 11, 0.3),
+                0 0 30px rgba(255, 195, 11, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(255, 195, 11, 0.8),
+                0 0 40px rgba(255, 195, 11, 0.5),
+                0 0 60px rgba(255, 195, 11, 0.3);
+  }
+}
+
+/* Honey Shimmer Animation */
+@keyframes honeyShimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+/* Honey Text Effect - Dark Brown, No Gradient */
+.honey-text {
+  color: #4A2C2A;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.honey-text::after {
+  display: none;
+}
+
+/* Strong Honey Text for Headings - Dark Brown, No Gradient */
+.honey-text-strong {
+  color: #2D1B00;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.honey-text-strong::after {
+  display: none;
+}
+
+/* Subtle Honey Text for Body */
+.honey-text-subtle {
+  color: #8B4513;
+  text-shadow: 
+    0 1px 3px rgba(255, 195, 11, 0.3),
+    0 2px 6px rgba(212, 165, 116, 0.2);
+  font-weight: 400;
+}
+
+/* Honey Glow Text */
+.honey-text-glow {
+  color: #FFC30B;
+  text-shadow: 
+    0 0 10px rgba(255, 195, 11, 0.6),
+    0 0 20px rgba(255, 140, 0, 0.4),
+    0 2px 4px rgba(139, 69, 19, 0.3),
+    0 0 30px rgba(255, 215, 0, 0.3);
+  font-weight: 500;
+}
+
+/* Don't automatically apply honey text to all headings - only use classes explicitly */
+
+/* Override for specific cases where we need normal text */
+.text-white, .text-black, .no-honey-text {
+  -webkit-text-fill-color: initial !important;
+  background: none !important;
+  animation: none !important;
+  filter: none !important;
+}
+
+.text-white::after, .text-black::after, .no-honey-text::after {
+  display: none !important;
+}
+
+/* Honeycomb Container */
+.honeycomb-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 2rem;
+  padding: 2rem;
+  justify-items: center;
+  align-items: center;
+}
+
+/* Hexagonal Shape with 3D Effect */
+.hexagon {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  padding-bottom: 115.47%; /* Maintains hexagon aspect ratio */
+  clip-path: polygon(
+    30% 0%,
+    70% 0%,
+    100% 50%,
+    70% 100%,
+    30% 100%,
+    0% 50%
+  );
+  background: linear-gradient(
+    135deg,
+    rgba(255, 248, 220, 0.95) 0%,
+    rgba(255, 235, 180, 0.9) 25%,
+    rgba(255, 215, 0, 0.85) 50%,
+    rgba(255, 195, 11, 0.8) 75%,
+    rgba(255, 140, 0, 0.75) 100%
+  );
+  transition: all 0.3s ease;
+  margin: 0 auto;
+  filter: drop-shadow(0 4px 8px rgba(255, 195, 11, 0.3));
+  border: 2px solid rgba(255, 195, 11, 0.2);
+}
+
+.hexagon::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.4) 0%,
+    transparent 50%,
+    rgba(139, 69, 19, 0.1) 100%
+  );
+  clip-path: polygon(
+    30% 0%,
+    70% 0%,
+    100% 50%,
+    70% 100%,
+    30% 100%,
+    0% 50%
+  );
+  pointer-events: none;
+}
+
+.hexagon-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 248, 220, 0.98) 0%,
+    rgba(255, 235, 180, 0.95) 30%,
+    rgba(255, 215, 0, 0.92) 60%,
+    rgba(255, 195, 11, 0.9) 100%
+  );
+  clip-path: polygon(
+    30% 0%,
+    70% 0%,
+    100% 50%,
+    70% 100%,
+    30% 100%,
+    0% 50%
+  );
+  border: 2px solid rgba(255, 195, 11, 0.3);
+  box-shadow: 
+    inset 0 2px 5px rgba(255, 255, 255, 0.6),
+    inset 0 -2px 5px rgba(139, 69, 19, 0.1);
+}
+
+/* Buzz Hover Effect */
+.buzz-hover {
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.buzz-hover:hover {
+  animation: buzz 0.3s ease-in-out;
+  filter: drop-shadow(0 0 8px rgba(255, 195, 11, 0.6));
+  transform: scale(1.05);
+}
+
+/* Honey Drop Button */
+.honey-drop-button {
+  background: linear-gradient(
+    135deg,
+    var(--honey-gold) 0%,
+    var(--honey-amber) 100%
+  );
+  border: none;
+  border-radius: 50px;
+  padding: 1rem 2rem;
+  color: var(--honey-brown);
+  font-weight: 600;
+  font-size: 1.1rem;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 
+    0 4px 15px rgba(255, 195, 11, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  animation: honeyPulse 2s ease-in-out infinite;
+  transition: all 0.3s ease;
+}
+
+.honey-drop-button::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.3) 0%,
+    transparent 70%
+  );
+  animation: rotate 3s linear infinite;
+}
+
+.honey-drop-button:hover {
+  animation: honeyPulse 1s ease-in-out infinite, buzz 0.3s ease-in-out;
+  transform: scale(1.05);
+  box-shadow: 
+    0 6px 20px rgba(255, 195, 11, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+@keyframes rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Wax Seal Style */
+.wax-seal-button {
+  background: radial-gradient(
+    circle at 30% 30%,
+    rgba(255, 195, 11, 0.9) 0%,
+    rgba(139, 69, 19, 0.9) 100%
+  );
+  border: 3px solid var(--honey-brown);
+  border-radius: 50%;
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: bold;
+  box-shadow: 
+    0 4px 15px rgba(74, 44, 42, 0.4),
+    inset 0 2px 5px rgba(255, 255, 255, 0.2);
+  animation: honeyPulse 2s ease-in-out infinite;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.wax-seal-button:hover {
+  animation: honeyPulse 1s ease-in-out infinite, buzz 0.3s ease-in-out;
+  transform: scale(1.1);
+}
+
+/* Background - Based on Figma Design with Background Image */
+.honey-gradient-bg {
+  background-image: url('/hive-background.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-color: #D4A574;
+  min-height: 100vh;
+  width: 100%;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Ensure html and body also have the background image - High specificity */
+html.honey-gradient-bg,
+html,
+body.honey-gradient-bg,
+body {
+  background-image: url('/hive-background.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-color: #D4A574;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 100vh !important;
+  color: #2D1B00 !important;
+}
+
+/* Subtle Honeycomb Pattern Overlay */
+.honeycomb-pattern {
+  position: relative;
+}
+
+.honeycomb-pattern::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: 
+    /* Very subtle hexagonal grid pattern */
+    url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cpattern id='hexagons' width='100' height='100' patternUnits='userSpaceOnUse' patternTransform='scale(0.5) rotate(0)'%3E%3Cpolygon id='hex' points='50,0 93.3,25 93.3,75 50,100 6.7,75 6.7,25' fill='none' stroke='rgba(255,220,150,0.08)' stroke-width='0.5'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23hexagons)'/%3E%3C/svg%3E");
+  background-size: 200px 173px;
+  pointer-events: none;
+  opacity: 0.4;
+  z-index: 0;
+}
+
+/* Glass Effect Card - Based on Figma Design with Color Variation */
+.honey-card {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 248, 220, 0.5) 0%,
+    rgba(255, 235, 180, 0.45) 25%,
+    rgba(255, 218, 185, 0.4) 50%,
+    rgba(255, 235, 180, 0.45) 75%,
+    rgba(255, 248, 220, 0.5) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 165, 116, 0.3);
+  border-radius: 0.625rem;
+  box-shadow: 
+    0 8px 32px rgba(193, 125, 58, 0.15),
+    0 4px 16px rgba(139, 69, 19, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(193, 125, 58, 0.1);
+  transition: all 0.3s ease;
+  position: relative;
+  z-index: 2;
+}
+
+.honey-card:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 248, 220, 0.65) 0%,
+    rgba(255, 235, 180, 0.6) 25%,
+    rgba(255, 218, 185, 0.55) 50%,
+    rgba(255, 235, 180, 0.6) 75%,
+    rgba(255, 248, 220, 0.65) 100%
+  );
+  border-color: rgba(212, 165, 116, 0.5);
+  box-shadow: 
+    0 12px 40px rgba(193, 125, 58, 0.2),
+    0 6px 20px rgba(139, 69, 19, 0.15),
+    0 4px 12px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(193, 125, 58, 0.15);
+  transform: translateY(-2px);
+}
+
+/* Swipe Card Glass Style - Based on Figma Design */
+.honey-swipe-card {
+  background: rgba(245, 230, 211, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 2px solid rgba(45, 27, 0, 0.2);
+  box-shadow: 
+    0 8px 32px rgba(0, 0, 0, 0.12),
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  position: relative;
+}
+
+/* Hexagon Shape Classes - Traditional flat-top hexagons (smaller) */
+.hexagon-icon {
+  width: 16px;
+  height: 16px;
+  clip-path: polygon(30% 5%, 70% 5%, 95% 50%, 70% 95%, 30% 95%, 5% 50%);
+  display: inline-block;
+  background: currentColor;
+}
+
+.hexagon-avatar {
+  clip-path: polygon(30% 5%, 70% 5%, 95% 50%, 70% 95%, 30% 95%, 5% 50%);
+  border: 2px solid rgba(212, 165, 116, 0.8);
+  background: rgba(245, 230, 211, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 
+    0 4px 12px rgba(0, 0, 0, 0.1),
+    0 2px 6px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.hexagon-button {
+  clip-path: polygon(30% 5%, 70% 5%, 95% 50%, 70% 95%, 30% 95%, 5% 50%);
+  background: rgba(245, 230, 211, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(45, 27, 0, 0.2);
+  box-shadow: 
+    0 4px 16px rgba(0, 0, 0, 0.1),
+    0 2px 8px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: all 0.3s ease;
+}
+
+.hexagon-button:hover {
+  background: rgba(245, 230, 211, 0.8);
+  box-shadow: 
+    0 6px 20px rgba(0, 0, 0, 0.12),
+    0 4px 12px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transform: translateY(-2px);
+}
+
+/* Butter Yellow Hexagon Button */
+.hexagon-button-butter {
+  clip-path: polygon(30% 5%, 70% 5%, 95% 50%, 70% 95%, 30% 95%, 5% 50%);
+  background: linear-gradient(135deg, #FFF8DC 0%, #FFEFD5 50%, #FFFACD 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 235, 180, 0.5);
+  box-shadow: 
+    0 4px 16px rgba(255, 235, 180, 0.3),
+    0 2px 8px rgba(255, 218, 185, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition: all 0.3s ease;
+}
+
+.hexagon-button-butter:hover {
+  background: linear-gradient(135deg, #FFFEF0 0%, #FFF8E1 50%, #FFFDE7 100%);
+  border-color: rgba(255, 235, 180, 0.7);
+  box-shadow: 
+    0 6px 20px rgba(255, 235, 180, 0.4),
+    0 4px 12px rgba(255, 218, 185, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transform: translateY(-2px);
+}
+
+.hexagon-badge {
+  clip-path: polygon(30% 5%, 70% 5%, 95% 50%, 70% 95%, 30% 95%, 5% 50%);
+  background: rgba(245, 230, 211, 0.5);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(45, 27, 0, 0.2);
+  box-shadow: 
+    0 2px 8px rgba(0, 0, 0, 0.1),
+    0 1px 4px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Bee Icon Glow */
+.bee-icon {
+  filter: drop-shadow(0 0 4px rgba(255, 195, 11, 0.6));
+  transition: all 0.3s ease;
+}
+
+.bee-icon:hover {
+  filter: drop-shadow(0 0 8px rgba(255, 195, 11, 0.9));
+  animation: buzz 0.3s ease-in-out;
+}
+
+/* Honey Text Glow */
+.text-honey-glow {
+  text-shadow: 
+    0 0 10px rgba(255, 195, 11, 0.5),
+    0 0 20px rgba(255, 140, 0, 0.3),
+    0 2px 4px rgba(74, 44, 42, 0.2);
+}
+
+/* Colorful Button Variations */
+.honey-btn-primary {
+  background: linear-gradient(135deg, #FFC30B 0%, #FF8C00 50%, #C17D3A 100%);
+  color: #2D1B00;
+  border: 1px solid rgba(193, 125, 58, 0.3);
+  box-shadow: 
+    0 4px 12px rgba(255, 195, 11, 0.3),
+    0 2px 6px rgba(193, 125, 58, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.honey-btn-primary:hover {
+  background: linear-gradient(135deg, #FFD700 0%, #FFA500 50%, #D4A574 100%);
+  box-shadow: 
+    0 6px 16px rgba(255, 195, 11, 0.4),
+    0 3px 8px rgba(193, 125, 58, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.honey-btn-secondary {
+  background: linear-gradient(135deg, #FFF8DC 0%, #FFE4B5 50%, #F5DEB3 100%);
+  color: #2D1B00;
+  border: 1px solid rgba(212, 165, 116, 0.4);
+  box-shadow: 
+    0 2px 8px rgba(212, 165, 116, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.honey-btn-secondary:hover {
+  background: linear-gradient(135deg, #FFFACD 0%, #FFE4B5 50%, #F5DEB3 100%);
+  box-shadow: 
+    0 4px 12px rgba(212, 165, 116, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.honey-btn-accent {
+  background: linear-gradient(135deg, #FF7F50 0%, #FF8C00 50%, #FFA500 100%);
+  color: #2D1B00;
+  border: 1px solid rgba(255, 140, 0, 0.3);
+  box-shadow: 
+    0 4px 12px rgba(255, 127, 80, 0.3),
+    0 2px 6px rgba(255, 140, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.honey-btn-accent:hover {
+  background: linear-gradient(135deg, #FFA07A 0%, #FFA500 50%, #FFB84D 100%);
+  box-shadow: 
+    0 6px 16px rgba(255, 127, 80, 0.4),
+    0 3px 8px rgba(255, 140, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Colorful Badge Variations */
+.honey-badge-gold {
+  background: linear-gradient(135deg, #FFD700 0%, #FFC30B 100%);
+  color: #2D1B00;
+  box-shadow: 0 2px 6px rgba(255, 215, 0, 0.3);
+}
+
+.honey-badge-amber {
+  background: linear-gradient(135deg, #FFA500 0%, #FF8C00 100%);
+  color: #2D1B00;
+  box-shadow: 0 2px 6px rgba(255, 140, 0, 0.3);
+}
+
+.honey-badge-orange {
+  background: linear-gradient(135deg, #FF7F50 0%, #FF6347 100%);
+  color: #2D1B00;
+  box-shadow: 0 2px 6px rgba(255, 127, 80, 0.3);
+}
+
+.honey-badge-caramel {
+  background: linear-gradient(135deg, #D2691E 0%, #CD853F 100%);
+  color: #FFF8DC;
+  box-shadow: 0 2px 6px rgba(210, 105, 30, 0.3);
+}
+
+/* Colorful Border Variations */
+.honey-border-gold {
+  border-color: rgba(255, 195, 11, 0.4) !important;
+  border-width: 2px;
+}
+
+.honey-border-amber {
+  border-color: rgba(255, 140, 0, 0.4) !important;
+  border-width: 2px;
+}
+
+.honey-border-orange {
+  border-color: rgba(255, 127, 80, 0.4) !important;
+  border-width: 2px;
+}
+
+.honey-border-caramel {
+  border-color: rgba(210, 105, 30, 0.4) !important;
+  border-width: 2px;
+}
+
+/* Header Background Variations */
+.honey-header-warm {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 218, 185, 0.85) 0%,
+    rgba(255, 235, 180, 0.85) 50%,
+    rgba(255, 248, 220, 0.85) 100%
+  ) !important;
+}
+
+.honey-header-golden {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 215, 0, 0.2) 0%,
+    rgba(255, 195, 11, 0.25) 50%,
+    rgba(255, 140, 0, 0.2) 100%
+  ) !important;
+}
+
+/* Responsive Hexagon */
+@media (max-width: 768px) {
+  .hexagon {
+    padding-bottom: 100%;
+    max-width: 250px;
+  }
+  
+  .honeycomb-container {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.5rem;
+  }
+}
+

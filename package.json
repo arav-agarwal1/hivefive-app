@@ -1,0 +1,19 @@
+{
+  "name": "hivefive",
+  "version": "1.0.0",
+  "description": "AI-Driven Social Graph for Real-World Connection",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && npm run dev",
+    "install:all": "npm install && cd frontend && npm install && cd ../backend && npm install"
+  },
+  "keywords": ["social", "networking", "ai", "calendar", "mongodb"],
+  "author": "The HiveFive authors",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
+
