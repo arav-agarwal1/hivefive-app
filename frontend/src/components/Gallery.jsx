@@ -42,20 +42,14 @@ function Gallery({ hiveId, eventId, onClose }) {
 
         // Get fresh auth token
         const token = await currentUser.getIdToken(true);
-        console.log('Upload: User authenticated', { uid: currentUser.uid, email: currentUser.email });
-
         // Upload to Firebase Storage with explicit metadata
         const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-        const fileRef = ref(storage, `hive-media/${hiveId}/${Date.now()}_${sanitizedFileName}`);
+        // Path must include the uploader's uid (see firebase-storage.rules)
+        const storagePath = `hive-media/${hiveId}/${eventId || 'general'}/${currentUser.uid}/${Date.now()}_${sanitizedFileName}`;
+        const fileRef = ref(storage, storagePath);
         
         // Ensure content type is set correctly - Firebase Storage needs this
         const contentType = file.type || (fileType === 'image' ? 'image/jpeg' : 'video/mp4');
-        console.log('Upload: File metadata', { 
-          fileName: file.name, 
-          contentType, 
-          size: file.size,
-          path: `hive-media/${hiveId}/${Date.now()}_${sanitizedFileName}`
-        });
         
         const metadata = {
           contentType: contentType,
@@ -71,7 +65,6 @@ function Gallery({ hiveId, eventId, onClose }) {
         await uploadBytes(fileRef, file, metadata);
         console.log('Upload: Upload successful, getting download URL...');
         const fileURL = await getDownloadURL(fileRef);
-        console.log('Upload: Got download URL', fileURL);
 
         // Upload metadata to backend
         const backendResponse = await api.post('/media', {
@@ -80,7 +73,6 @@ function Gallery({ hiveId, eventId, onClose }) {
           fileType,
           caption
         });
-        console.log('Upload: Backend metadata saved', backendResponse.data);
         
         return backendResponse;
       } catch (uploadError) {

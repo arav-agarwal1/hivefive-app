@@ -1,114 +1,145 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import { authenticateToken } from '../middleware/auth.js';
+import {
+  getCurrentUser,
+  isHiveAdmin,
+  isValidId,
+  loadHiveForMember,
+  requireHiveMember,
+  sendError
+} from '../middleware/hiveAccess.js';
 import Event from '../models/Event.js';
 import Hive from '../models/Hive.js';
-import User from '../models/User.js';
 import InteractionLog from '../models/InteractionLog.js';
 import { generateEventProposals } from '../services/hiveAgent.js';
 
 const router = express.Router();
 
-// Get events for a hive
-router.get('/hive/:hiveId', authenticateToken, async (req, res) => {
-  try {
-    const user = await User.findOne({ email: req.user.email });
-    const hive = await Hive.findById(req.params.hiveId);
-    
-    if (!hive || !hive.members.includes(user._id)) {
-      return res.status(403).json({ error: 'Unauthorized' });
-    }
+const MAX_TITLE = 200;
+const MAX_DESCRIPTION = 5000;
+const MAX_PROPOSED_TIMES = 20;
 
-    const events = await Event.find({ hiveID: req.params.hiveId })
-      .populate('createdBy', 'name profilePhoto')
-      .populate('acceptedBy', 'name profilePhoto')
-      .populate('declinedBy', 'name profilePhoto')
-      .populate({
-        path: 'swipeLogs.reactionMediaId',
-        select: 'fileURL fileType facialSentiment caption uploaderID',
-        populate: {
-          path: 'uploaderID',
-          select: 'name profilePhoto'
-        }
-      })
-      .populate('swipeLogs.userID', 'name profilePhoto')
+const populateEvent = (query) => query
+  .populate('createdBy', 'name profilePhoto')
+  .populate('acceptedBy', 'name profilePhoto')
+  .populate('declinedBy', 'name profilePhoto')
+  .populate({
+    path: 'swipeLogs.reactionMediaId',
+    select: 'fileURL fileType facialSentiment caption uploaderID',
+    populate: {
+      path: 'uploaderID',
+      select: 'name profilePhoto'
+    }
+  })
+  .populate('swipeLogs.userID', 'name profilePhoto');
+
+// Returns a clean GeoJSON location, null to clear it, or undefined if invalid.
+const cleanLocation = (location) => {
+  if (location === null) return null;
+  if (!location || typeof location !== 'object') return undefined;
+  const coords = location.coordinates;
+  if (!Array.isArray(coords) || coords.length !== 2 ||
+      !coords.every((c) => typeof c === 'number' && Number.isFinite(c))) {
+    return undefined;
+  }
+  const str = (v) => (typeof v === 'string' ? v.slice(0, 500) : '');
+  return {
+    type: 'Point',
+    coordinates: [coords[0], coords[1]], // [longitude, latitude]
+    address: str(location.address),
+    name: str(location.name)
+  };
+};
+
+const toDate = (value) => {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+// Loads the event and checks that the current user belongs to its hive.
+// Sends the response and returns null on failure. Non-members get 404.
+const loadEventForMember = async (req, res) => {
+  if (!isValidId(req.params.id)) {
+    sendError(res, 404, 'Event not found');
+    return null;
+  }
+  const user = await getCurrentUser(req);
+  if (!user) {
+    sendError(res, 404, 'User not found');
+    return null;
+  }
+  const event = await Event.findById(req.params.id);
+  if (!event) {
+    sendError(res, 404, 'Event not found');
+    return null;
+  }
+  const hive = await Hive.findById(event.hiveID);
+  if (!hive || !hive.members.some((id) => id.toString() === user._id.toString())) {
+    sendError(res, 404, 'Event not found');
+    return null;
+  }
+  return { user, hive, event };
+};
+
+// Get events for a hive
+router.get('/hive/:hiveId', authenticateToken, requireHiveMember('hiveId'), async (req, res) => {
+  try {
+    const events = await populateEvent(Event.find({ hiveID: req.hiveContext.hive._id }))
       .sort({ createdAt: -1 });
-    
     res.json(events);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to fetch events', error);
   }
 });
 
-// Get event by ID
+// Get event by ID (hive members only)
 router.get('/:id', authenticateToken, async (req, res) => {
   try {
-    const event = await Event.findById(req.params.id)
-      .populate('createdBy', 'name profilePhoto')
-      .populate('acceptedBy', 'name profilePhoto')
-      .populate('declinedBy', 'name profilePhoto')
-      .populate({
-        path: 'swipeLogs.reactionMediaId',
-        select: 'fileURL fileType facialSentiment caption uploaderID',
-        populate: {
-          path: 'uploaderID',
-          select: 'name profilePhoto'
-        }
-      })
-      .populate('swipeLogs.userID', 'name profilePhoto');
-    
-    if (!event) {
-      return res.status(404).json({ error: 'Event not found' });
-    }
-    
+    const ctx = await loadEventForMember(req, res);
+    if (!ctx) return;
+    const event = await populateEvent(Event.findById(ctx.event._id));
     res.json(event);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to fetch event', error);
   }
 });
 
 // Create event (triggers Hive Agent)
 router.post('/', authenticateToken, async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.user.email });
     const { hiveID, title, description, location } = req.body;
 
-    const hive = await Hive.findById(hiveID).populate('members');
-    if (!hive || !hive.members.some(m => m._id.toString() === user._id.toString())) {
-      return res.status(403).json({ error: 'Unauthorized' });
+    if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE) {
+      return res.status(400).json({ error: 'Title is required' });
     }
+    if (description !== undefined && description !== null &&
+        (typeof description !== 'string' || description.length > MAX_DESCRIPTION)) {
+      return res.status(400).json({ error: 'Invalid description' });
+    }
+
+    const ctx = await loadHiveForMember(req, res, hiveID);
+    if (!ctx) return;
+    const { user } = ctx;
+
+    const hive = await Hive.findById(ctx.hive._id).populate('members');
 
     // Generate event proposals using Hive Agent
     const proposedTimes = await generateEventProposals(hive, user);
 
-    // Validate and clean location data
-    let cleanedLocation = null;
-    if (location) {
-      const coords = location.coordinates;
-      if (coords && Array.isArray(coords) && coords.length === 2 && 
-          coords.every(c => typeof c === 'number')) {
-        // Ensure location has required GeoJSON structure
-        cleanedLocation = {
-          type: 'Point',
-          coordinates: [coords[0], coords[1]], // [longitude, latitude]
-          address: location.address || '',
-          name: location.name || ''
-        };
-      }
-    }
-
     const event = new Event({
-      hiveID,
-      title,
-      description,
+      hiveID: hive._id,
+      title: title.trim(),
+      description: description || '',
       proposedTimes,
-      location: cleanedLocation,
+      location: location ? (cleanLocation(location) ?? null) : null,
       createdBy: user._id,
       status: 'proposed'
     });
 
     await event.save();
-    
+
     // Trigger Buzz follow-up message (async, don't wait for it)
     setImmediate(async () => {
       try {
@@ -117,7 +148,7 @@ router.post('/', authenticateToken, async (req, res) => {
         const followUp = await generateEventFollowUp(event._id);
         if (followUp) {
           const buzzMessage = new Chat({
-            hiveId: hiveID,
+            hiveId: hive._id,
             sender: null,
             message: followUp,
             isBuzzMessage: true,
@@ -128,85 +159,50 @@ router.post('/', authenticateToken, async (req, res) => {
             }
           });
           await buzzMessage.save();
-          console.log(`✅ Buzz follow-up message created for event: ${event.title}`);
         }
       } catch (buzzError) {
-        console.warn('Failed to generate Buzz follow-up:', buzzError.message);
         // Don't fail event creation if Buzz fails
+        console.warn('Failed to generate Buzz follow-up:', buzzError.message);
       }
     });
-    
+
     res.status(201).json(event);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    if (error.name === 'ValidationError') {
+      return sendError(res, 400, 'Invalid event data', error);
+    }
+    sendError(res, 500, 'Failed to create event', error);
   }
 });
 
 // Swipe on event (or change swipe status)
 router.post('/:id/swipe', authenticateToken, async (req, res) => {
   try {
-    console.log('Swipe request received:', {
-      eventId: req.params.id,
-      body: req.body,
-      userEmail: req.user.email
-    });
-
-    const user = await User.findOne({ email: req.user.email });
-    if (!user) {
-      console.error('User not found:', req.user.email);
-      return res.status(404).json({ error: 'User not found' });
-    }
-
     const { swipeDirection, responseTime, emotionData, reactionMediaId, gpsData } = req.body;
 
-    console.log('📥 Swipe request body received:', {
-      swipeDirection,
-      swipeDirectionType: typeof swipeDirection,
-      responseTime,
-      hasEmotionData: !!emotionData,
-      reactionMediaId,
-      reactionMediaIdType: typeof reactionMediaId,
-      hasGpsData: !!gpsData
-    });
-
-    // Validate swipeDirection
-    console.log('🔍 Validating swipeDirection:', {
-      swipeDirection: swipeDirection,
-      type: typeof swipeDirection,
-      isLeft: swipeDirection === 'left',
-      isRight: swipeDirection === 'right',
-      trimmed: typeof swipeDirection === 'string' ? swipeDirection.trim() : swipeDirection
-    });
-    
-    if (!swipeDirection || (swipeDirection !== 'left' && swipeDirection !== 'right')) {
-      console.error('❌ Invalid swipeDirection:', swipeDirection, typeof swipeDirection);
+    if (swipeDirection !== 'left' && swipeDirection !== 'right') {
       return res.status(400).json({ error: 'swipeDirection must be "left" or "right"' });
     }
-    
-    console.log('✅ swipeDirection validated:', swipeDirection, 'action:', swipeDirection === 'right' ? 'ACCEPT' : 'DECLINE');
+    const safeResponseTime = typeof responseTime === 'number' && Number.isFinite(responseTime) && responseTime >= 0
+      ? responseTime
+      : 0;
 
-    const event = await Event.findById(req.params.id);
-    if (!event) {
-      console.error('Event not found:', req.params.id);
-      return res.status(404).json({ error: 'Event not found' });
+    const ctx = await loadEventForMember(req, res);
+    if (!ctx) return;
+    const { user, hive, event } = ctx;
+    const userId = user._id.toString();
+
+    // Clean emotionData - ensure it's a plain object or null
+    let cleanEmotionData = null;
+    if (emotionData && typeof emotionData === 'object' && !Array.isArray(emotionData)) {
+      try {
+        const serialized = JSON.stringify(emotionData);
+        if (serialized.length <= 10000) cleanEmotionData = JSON.parse(serialized);
+      } catch {
+        cleanEmotionData = null;
+      }
     }
 
-    const hive = await Hive.findById(event.hiveID);
-    if (!hive) {
-      console.error('Hive not found:', event.hiveID);
-      return res.status(404).json({ error: 'Hive not found' });
-    }
-
-    if (!hive.members.some(id => id.toString() === user._id.toString())) {
-      console.error('User not a member of hive:', { userId: user._id, hiveId: hive._id });
-      return res.status(403).json({ error: 'Unauthorized' });
-    }
-
-    // Check if user has already swiped (to allow changing)
-    const existingSwipeIndex = event.swipeLogs.findIndex(log => 
-      log.userID.toString() === user._id.toString()
-    );
-    
     // Log interaction (even if changing)
     try {
       const interactionLogData = {
@@ -214,155 +210,58 @@ router.post('/:id/swipe', authenticateToken, async (req, res) => {
         hiveID: event.hiveID,
         eventID: event._id,
         swipeDirection,
-        responseTime: responseTime || 0,
-        emotionData: emotionData || null
+        responseTime: safeResponseTime,
+        emotionData: cleanEmotionData
       };
-      
+
       // Only add gpsData if provided and valid
-      if (gpsData && gpsData.coordinates && Array.isArray(gpsData.coordinates)) {
-        interactionLogData.gpsData = {
-          type: 'Point',
-          coordinates: gpsData.coordinates
-        };
+      const gpsCoords = gpsData?.coordinates;
+      if (Array.isArray(gpsCoords) && gpsCoords.length === 2 &&
+          gpsCoords.every((c) => typeof c === 'number' && Number.isFinite(c))) {
+        interactionLogData.gpsData = { type: 'Point', coordinates: [gpsCoords[0], gpsCoords[1]] };
       }
-      
-      const interactionLog = new InteractionLog(interactionLogData);
-      await interactionLog.save();
+
+      await new InteractionLog(interactionLogData).save();
     } catch (logError) {
-      console.warn('Failed to save interaction log:', logError.message);
-      console.warn('Log error details:', logError);
       // Don't fail the request if logging fails
+      console.warn('Failed to save interaction log:', logError.message);
     }
 
-    // Update or add swipe log
-    if (existingSwipeIndex !== -1) {
-      // Remove the old swipe log
-      event.swipeLogs.splice(existingSwipeIndex, 1);
-    }
-    
-    // Validate and convert reactionMediaId if provided
-    let validReactionMediaId = null;
-    if (reactionMediaId) {
-      try {
-        // Check if it's a valid ObjectId string
-        if (typeof reactionMediaId === 'string' && mongoose.Types.ObjectId.isValid(reactionMediaId)) {
-          validReactionMediaId = new mongoose.Types.ObjectId(reactionMediaId);
-        } else if (reactionMediaId instanceof mongoose.Types.ObjectId) {
-          validReactionMediaId = reactionMediaId;
-        } else {
-          console.warn('Invalid reactionMediaId format:', reactionMediaId, typeof reactionMediaId);
-          // Don't fail, just don't use it
-          validReactionMediaId = null;
-        }
-      } catch (error) {
-        console.warn('Error validating reactionMediaId:', error);
-        validReactionMediaId = null;
-      }
-    }
-    
-    // Clean emotionData - ensure it's a plain object or null
-    let cleanEmotionData = null;
-    if (emotionData) {
-      try {
-        // Convert to plain object if it's not already
-        cleanEmotionData = typeof emotionData === 'object' ? JSON.parse(JSON.stringify(emotionData)) : null;
-      } catch (error) {
-        console.warn('Error cleaning emotionData:', error);
-        cleanEmotionData = null;
-      }
-    }
-    
-    // Add new/updated swipe log
-    const swipeLog = {
+    // Replace any previous swipe by this user
+    event.swipeLogs = event.swipeLogs.filter((log) => log.userID.toString() !== userId);
+
+    const validReactionMediaId = isValidId(reactionMediaId)
+      ? new mongoose.Types.ObjectId(reactionMediaId)
+      : null;
+
+    event.swipeLogs.push({
       userID: user._id,
       swipeDirection,
-      responseTime: responseTime || 0,
+      responseTime: safeResponseTime,
       emotionData: cleanEmotionData,
       reactionMediaId: validReactionMediaId,
       timestamp: new Date()
-    };
-    
-    console.log('Adding swipe log:', {
-      userID: user._id.toString(),
-      swipeDirection,
-      responseTime,
-      hasEmotionData: !!cleanEmotionData,
-      hasReactionMediaId: !!validReactionMediaId
     });
-    
-    event.swipeLogs.push(swipeLog);
 
     // Update accepted/declined arrays
-    console.log('📋 Updating event arrays with swipeDirection:', swipeDirection, 'action:', swipeDirection === 'right' ? 'ACCEPT' : 'DECLINE');
-    
     if (swipeDirection === 'right') {
-      // Accept: add to acceptedBy, remove from declinedBy
-      console.log('✅ Processing ACCEPT (right swipe)');
-      const userAccepted = event.acceptedBy.some(id => id.toString() === user._id.toString());
-      const userDeclined = event.declinedBy.some(id => id.toString() === user._id.toString());
-      
-      console.log('Before update:', {
-        userAccepted: userAccepted,
-        userDeclined: userDeclined,
-        acceptedByCount: event.acceptedBy.length,
-        declinedByCount: event.declinedBy.length
-      });
-      
-      if (!userAccepted) {
-        event.acceptedBy.push(user._id);
-        console.log('✅ Added user to acceptedBy');
-      }
-      if (userDeclined) {
-        event.declinedBy = event.declinedBy.filter(id => id.toString() !== user._id.toString());
-        console.log('✅ Removed user from declinedBy');
-      }
-      
-      console.log('After update:', {
-        acceptedByCount: event.acceptedBy.length,
-        declinedByCount: event.declinedBy.length
-      });
-    } else if (swipeDirection === 'left') {
-      // Decline: add to declinedBy, remove from acceptedBy
-      console.log('❌ Processing DECLINE (left swipe)');
-      const userAccepted = event.acceptedBy.some(id => id.toString() === user._id.toString());
-      const userDeclined = event.declinedBy.some(id => id.toString() === user._id.toString());
-      
-      console.log('Before update:', {
-        userAccepted: userAccepted,
-        userDeclined: userDeclined,
-        acceptedByCount: event.acceptedBy.length,
-        declinedByCount: event.declinedBy.length
-      });
-      
-      if (!userDeclined) {
-        event.declinedBy.push(user._id);
-        console.log('✅ Added user to declinedBy');
-      }
-      if (userAccepted) {
-        event.acceptedBy = event.acceptedBy.filter(id => id.toString() !== user._id.toString());
-        console.log('✅ Removed user from acceptedBy');
-      }
-      
-      console.log('After update:', {
-        acceptedByCount: event.acceptedBy.length,
-        declinedByCount: event.declinedBy.length
-      });
+      if (!event.acceptedBy.some((id) => id.toString() === userId)) event.acceptedBy.push(user._id);
+      event.declinedBy = event.declinedBy.filter((id) => id.toString() !== userId);
     } else {
-      console.error('❌ Invalid swipeDirection in update logic:', swipeDirection);
-      return res.status(400).json({ error: 'Invalid swipeDirection. Must be "left" or "right".' });
+      if (!event.declinedBy.some((id) => id.toString() === userId)) event.declinedBy.push(user._id);
+      event.acceptedBy = event.acceptedBy.filter((id) => id.toString() !== userId);
     }
 
     // Re-check if event should be confirmed/cancelled
-    const allMembersResponded = hive.members.every(memberId => 
-      event.acceptedBy.some(id => id.toString() === memberId.toString()) || 
-      event.declinedBy.some(id => id.toString() === memberId.toString())
+    const allMembersResponded = hive.members.every((memberId) =>
+      event.acceptedBy.some((id) => id.toString() === memberId.toString()) ||
+      event.declinedBy.some((id) => id.toString() === memberId.toString())
     );
 
     if (allMembersResponded && event.status === 'proposed') {
       const acceptanceRate = event.acceptedBy.length / hive.members.length;
       if (acceptanceRate >= 0.5) { // At least 50% acceptance
         event.status = 'confirmed';
-        // Select most popular proposed time
         event.confirmedTime = event.proposedTimes[0];
       } else {
         event.status = 'cancelled';
@@ -373,119 +272,99 @@ router.post('/:id/swipe', authenticateToken, async (req, res) => {
       event.confirmedTime = null;
     }
 
-    // Save the event
-    try {
-      await event.save();
-      console.log('Event saved successfully');
-    } catch (saveError) {
-      console.error('Error saving event:', saveError);
-      console.error('Save error details:', {
-        message: saveError.message,
-        name: saveError.name,
-        errors: saveError.errors,
-        stack: saveError.stack
-      });
-      throw saveError;
-    }
-    
-    // Populate the response for consistency
-    const populatedEvent = await Event.findById(event._id)
-      .populate('createdBy', 'name profilePhoto')
-      .populate('acceptedBy', 'name profilePhoto')
-      .populate('declinedBy', 'name profilePhoto')
-      .populate({
-        path: 'swipeLogs.reactionMediaId',
-        select: 'fileURL fileType facialSentiment caption uploaderID',
-        populate: {
-          path: 'uploaderID',
-          select: 'name profilePhoto'
-        }
-      })
-      .populate('swipeLogs.userID', 'name profilePhoto');
-    
-    console.log('Swipe update successful');
+    await event.save();
+
+    const populatedEvent = await populateEvent(Event.findById(event._id));
     res.json(populatedEvent);
   } catch (error) {
-    console.error('Error updating event swipe:', error);
-    console.error('Error stack:', error.stack);
-    console.error('Error name:', error.name);
-    if (error.errors) {
-      console.error('Validation errors:', error.errors);
-    }
-    const errorMessage = error.message || 'Failed to update swipe status';
-    const statusCode = error.name === 'ValidationError' ? 400 : 
-                       error.name === 'CastError' ? 400 : 500;
-    res.status(statusCode).json({ 
-      error: errorMessage,
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
-    });
+    const statusCode = error.name === 'ValidationError' || error.name === 'CastError' ? 400 : 500;
+    sendError(res, statusCode, 'Failed to update swipe status', error);
   }
 });
 
-// Delete event
+// Delete event (creator or hive admin)
 router.delete('/:id', authenticateToken, async (req, res) => {
   try {
-    const event = await Event.findById(req.params.id);
-    if (!event) {
-      return res.status(404).json({ error: 'Event not found' });
-    }
+    const ctx = await loadEventForMember(req, res);
+    if (!ctx) return;
+    const { user, hive, event } = ctx;
 
-    // Verify user is creator of the event
-    const user = await User.findOne({ email: req.user.email });
-    if (event.createdBy.toString() !== user._id.toString()) {
+    if (event.createdBy.toString() !== user._id.toString() && !isHiveAdmin(hive, user._id)) {
       return res.status(403).json({ error: 'Only the event creator can delete this event' });
     }
 
-    // Delete associated media (optional - you may want to keep media)
-    // For now, we'll just delete the event and let media remain
-
-    await Event.findByIdAndDelete(req.params.id);
+    // Media for the event is kept; only the event document is removed.
+    await Event.findByIdAndDelete(event._id);
     res.json({ message: 'Event deleted successfully' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to delete event', error);
   }
 });
 
-// Update event
+// Update event (creator or hive admin). Only whitelisted fields can change;
+// votes, status, swipe logs, sentiment scores and ownership are server-managed.
 router.put('/:id', authenticateToken, async (req, res) => {
   try {
-    const event = await Event.findById(req.params.id);
-    if (!event) {
-      return res.status(404).json({ error: 'Event not found' });
+    const ctx = await loadEventForMember(req, res);
+    if (!ctx) return;
+    const { user, hive, event } = ctx;
+
+    if (event.createdBy.toString() !== user._id.toString() && !isHiveAdmin(hive, user._id)) {
+      return res.status(403).json({ error: 'Only the event creator can edit this event' });
     }
 
-    // Verify user is creator or hive member
-    const user = await User.findOne({ email: req.user.email });
-    if (event.createdBy.toString() !== user._id.toString()) {
-      const hive = await Hive.findById(event.hiveID);
-      if (!hive.members.includes(user._id)) {
-        return res.status(403).json({ error: 'Unauthorized' });
+    const { title, description, location, proposedTimes, confirmedTime } = req.body;
+
+    if (title !== undefined) {
+      if (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE) {
+        return res.status(400).json({ error: 'Invalid title' });
       }
+      event.title = title.trim();
     }
 
-    // Validate and clean location if being updated
-    if (req.body.location) {
-      const coords = req.body.location.coordinates;
-      if (coords && Array.isArray(coords) && coords.length === 2 && 
-          coords.every(c => typeof c === 'number')) {
-        req.body.location = {
-          type: 'Point',
-          coordinates: [coords[0], coords[1]],
-          address: req.body.location.address || '',
-          name: req.body.location.name || ''
-        };
+    if (description !== undefined) {
+      if (description !== null && (typeof description !== 'string' || description.length > MAX_DESCRIPTION)) {
+        return res.status(400).json({ error: 'Invalid description' });
+      }
+      event.description = description || '';
+    }
+
+    if (location !== undefined) {
+      const cleaned = cleanLocation(location);
+      if (cleaned === undefined) {
+        return res.status(400).json({ error: 'Invalid location' });
+      }
+      event.location = cleaned;
+    }
+
+    if (proposedTimes !== undefined) {
+      if (!Array.isArray(proposedTimes) || proposedTimes.length === 0 || proposedTimes.length > MAX_PROPOSED_TIMES) {
+        return res.status(400).json({ error: 'proposedTimes must be a non-empty list of dates' });
+      }
+      const dates = proposedTimes.map(toDate);
+      if (dates.some((d) => d === null)) {
+        return res.status(400).json({ error: 'proposedTimes must be a non-empty list of dates' });
+      }
+      event.proposedTimes = dates;
+    }
+
+    if (confirmedTime !== undefined) {
+      if (confirmedTime === null) {
+        event.confirmedTime = null;
       } else {
-        req.body.location = null;
+        const d = toDate(confirmedTime);
+        if (!d) {
+          return res.status(400).json({ error: 'Invalid confirmedTime' });
+        }
+        event.confirmedTime = d;
       }
     }
-    
-    Object.assign(event, req.body);
+
     await event.save();
     res.json(event);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    sendError(res, 400, 'Failed to update event', error);
   }
 });
 
 export default router;
-

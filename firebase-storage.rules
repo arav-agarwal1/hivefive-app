@@ -1,74 +1,81 @@
 rules_version = '2';
 
+// Storage rules for HiveFive.
+//
+// Uploads go straight from the browser to Storage, so every writable path
+// carries the uploader's uid and only that user may create or delete files
+// there. Storage rules cannot see hive membership (it lives in MongoDB), so
+// reads are limited to signed-in users rather than hive members. The API
+// enforces membership for the media records that point at these files and only
+// accepts file URLs under the caller's own uid for that hive. To restrict reads
+// to hive members you would need custom claims (e.g. a list of hive IDs on the
+// user's token) or to serve files through the API.
+//
+// Note: download URLs returned by getDownloadURL() contain a token and bypass
+// these rules; anyone holding such a URL can fetch the file.
+
 service firebase.storage {
   match /b/{bucket}/o {
-    // Profile photos - users can only upload/update their own profile photo
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Profile photos - users can only upload/update/delete their own
     match /profile-photos/{userId}/{fileName} {
-      // Allow read access to all authenticated users
-      allow read: if request.auth != null;
-      
-      // Allow write access only to the user themselves
-      allow write: if request.auth != null && request.auth.uid == userId
+      allow read: if signedIn();
+      allow write: if isOwner(userId)
                    && request.resource.size < 5 * 1024 * 1024 // 5MB limit
                    && request.resource.contentType.matches('image/.*');
-      
-      // Allow delete only by the user themselves
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      allow delete: if isOwner(userId);
     }
-    
-    // Hive media - users can upload to hives they belong to
-    // Support both flat structure (hive-media/{hiveId}/{fileName}) and nested structure (hive-media/{hiveId}/{eventId}/{fileName})
+
+    // Hive gallery media:
+    //   hive-media/{hiveId}/{eventId or "general"}/{uid}/{fileName}
+    // Only the uploader may create (no overwrites) or delete.
+    match /hive-media/{hiveId}/{scope}/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid)
+                    && request.resource.size < 50 * 1024 * 1024 // 50MB limit for videos
+                    && (request.resource.contentType.matches('image/.*') ||
+                        request.resource.contentType.matches('video/.*'));
+      allow update: if false;
+      allow delete: if isOwner(uid);
+    }
+
+    // Reaction clips:
+    //   reactions/{hiveId}/{eventId}/{uid}/{fileName}
+    match /reactions/{hiveId}/{eventId}/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid)
+                    && request.resource.size < 10 * 1024 * 1024 // 10MB limit for reaction videos
+                    && request.resource.contentType.matches('video/.*');
+      allow update: if false;
+      allow delete: if isOwner(uid);
+    }
+
+    // Legacy paths written before uploads were scoped by uid. Read-only: the
+    // uploader can't be determined from the path, so nobody may overwrite or
+    // delete these from the client.
     match /hive-media/{hiveId}/{fileName} {
-      // Allow read access to all authenticated users
-      allow read: if request.auth != null;
-      
-      // Allow write access to authenticated users (hive membership checked in backend)
-      allow write: if request.auth != null
-                   && request.resource.size < 50 * 1024 * 1024 // 50MB limit for videos
-                   && (request.resource.contentType.matches('image/.*') || 
-                       request.resource.contentType.matches('video/.*'));
-      
-      // Allow delete only by uploader (checked in backend)
-      allow delete: if request.auth != null;
+      allow read: if signedIn();
+      allow write: if false;
     }
-    
-    // Hive media with event ID (nested structure) - users can upload to event galleries
     match /hive-media/{hiveId}/{eventId}/{fileName} {
-      // Allow read access to all authenticated users
-      allow read: if request.auth != null;
-      
-      // Allow write access to authenticated users (hive membership checked in backend)
-      allow write: if request.auth != null
-                   && request.resource.size < 50 * 1024 * 1024 // 50MB limit for videos
-                   && (request.resource.contentType.matches('image/.*') || 
-                       request.resource.contentType.matches('video/.*'));
-      
-      // Allow delete only by uploader (checked in backend)
-      allow delete: if request.auth != null;
+      allow read: if signedIn();
+      allow write: if false;
     }
-    
-    // Reaction videos - users can upload reactions to events
     match /reactions/{hiveId}/{eventId}/{fileName} {
-      // Allow read access to all authenticated users
-      allow read: if request.auth != null;
-      
-      // Allow write access to authenticated users (hive membership checked in backend)
-      // Made content type check more lenient to handle various video formats
-      allow write: if request.auth != null
-                   && request.resource.size < 10 * 1024 * 1024 // 10MB limit for reaction videos
-                   && (request.resource.contentType.matches('video/.*') || 
-                       request.resource.contentType == 'video/webm' ||
-                       request.resource.contentType == 'video/mp4' ||
-                       request.resource.contentType == 'video/quicktime');
-      
-      // Allow delete only by uploader (checked in backend)
-      allow delete: if request.auth != null;
+      allow read: if signedIn();
+      allow write: if false;
     }
-    
+
     // Default deny all other paths
     match /{allPaths=**} {
       allow read, write: if false;
     }
   }
 }
-

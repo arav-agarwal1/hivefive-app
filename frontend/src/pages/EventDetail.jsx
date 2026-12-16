@@ -128,12 +128,11 @@ function EventDetail() {
 
         // Get fresh auth token
         const token = await currentUser.getIdToken(false);
-        console.log('Upload: User authenticated', { uid: currentUser.uid, email: currentUser.email });
-
         // Upload to Firebase Storage
         const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
         const hiveId = event?.hiveID || 'unknown';
-        const fileRef = ref(storage, `hive-media/${hiveId}/${eventId}/${Date.now()}_${sanitizedFileName}`);
+        // Path must include the uploader's uid (see firebase-storage.rules)
+        const fileRef = ref(storage, `hive-media/${hiveId}/${eventId}/${currentUser.uid}/${Date.now()}_${sanitizedFileName}`);
         
         // Determine content type
         const contentType = file.type || (fileType === 'image' ? 'image/jpeg' : 'video/mp4');

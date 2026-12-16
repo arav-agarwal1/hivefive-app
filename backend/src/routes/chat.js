@@ -1,37 +1,36 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { authenticateToken } from '../middleware/auth.js';
+import { isValidId, requireHiveMember, sendError } from '../middleware/hiveAccess.js';
 import Chat from '../models/Chat.js';
-import Hive from '../models/Hive.js';
-import User from '../models/User.js';
 import Event from '../models/Event.js';
 import { generateBuzzResponse, shouldTriggerBuzz, generateEventFollowUp } from '../services/buzzService.js';
 
 const router = express.Router();
 
+const MAX_MESSAGE_LENGTH = 2000;
+
+// Stricter limit for endpoints that can call the Gemini/Vertex AI model.
+// Keyed by Firebase uid (runs after authenticateToken).
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: Number(process.env.CHAT_RATE_LIMIT_PER_MINUTE) || 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user?.uid || 'anonymous',
+  message: { error: 'Too many chat messages. Please wait a minute and try again.' }
+});
+
 // Get chat messages for a hive
-router.get('/:hiveId', authenticateToken, async (req, res) => {
+router.get('/:hiveId', authenticateToken, requireHiveMember('hiveId'), async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.user.email });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const hive = await Hive.findById(req.params.hiveId);
-    if (!hive) {
-      return res.status(404).json({ error: 'Hive not found' });
-    }
-
-    // Check if user is a member of the hive
-    if (!hive.members.some(id => id.toString() === user._id.toString())) {
-      return res.status(403).json({ error: 'You are not a member of this hive' });
-    }
-
     // Get chat messages (most recent first, limit to last 100)
-    const limit = parseInt(req.query.limit) || 100;
-    const messages = await Chat.find({ hiveId: req.params.hiveId })
+    const requested = parseInt(req.query.limit, 10);
+    const limit = Number.isFinite(requested) && requested > 0 ? Math.min(requested, 100) : 100;
+    const messages = await Chat.find({ hiveId: req.hiveContext.hive._id })
       .populate({
         path: 'sender',
-        select: 'name profilePhoto email',
+        select: 'name profilePhoto',
         options: { strictPopulate: false } // Allow null sender for Buzz messages
       })
       .populate('mentions', 'name')
@@ -87,33 +86,27 @@ router.get('/:hiveId', authenticateToken, async (req, res) => {
     // Reverse to get chronological order
     res.json(messagesWithReactions.reverse());
   } catch (error) {
-    console.error('Error fetching chat messages:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to fetch chat messages', error);
   }
 });
 
 // Send a chat message
-router.post('/:hiveId', authenticateToken, async (req, res) => {
+router.post('/:hiveId', authenticateToken, aiLimiter, requireHiveMember('hiveId'), async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.user.email });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const hive = await Hive.findById(req.params.hiveId);
-    if (!hive) {
-      return res.status(404).json({ error: 'Hive not found' });
-    }
-
-    // Check if user is a member of the hive
-    if (!hive.members.some(id => id.toString() === user._id.toString())) {
-      return res.status(403).json({ error: 'You are not a member of this hive' });
-    }
-
+    const { user } = req.hiveContext;
     const { message, eventId, mentions = [] } = req.body;
 
-    if (!message || !message.trim()) {
+    if (typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({ error: 'Message cannot be empty' });
+    }
+    if (message.length > MAX_MESSAGE_LENGTH) {
+      return res.status(400).json({ error: `Message is too long (max ${MAX_MESSAGE_LENGTH} characters)` });
+    }
+    if (eventId !== undefined && eventId !== null && !isValidId(eventId)) {
+      return res.status(400).json({ error: 'Invalid eventId' });
+    }
+    if (!Array.isArray(mentions) || mentions.length > 50 || !mentions.every(isValidId)) {
+      return res.status(400).json({ error: 'Invalid mentions' });
     }
 
     // Create user message
@@ -122,12 +115,12 @@ router.post('/:hiveId', authenticateToken, async (req, res) => {
       sender: user._id,
       message: message.trim(),
       isBuzzMessage: false,
-      mentions: mentions || [],
+      mentions,
       eventId: eventId || null
     });
 
     await chatMessage.save();
-    await chatMessage.populate('sender', 'name profilePhoto email');
+    await chatMessage.populate('sender', 'name profilePhoto');
     await chatMessage.populate('mentions', 'name');
 
     // Check if we should trigger Buzz
@@ -186,33 +179,27 @@ router.post('/:hiveId', authenticateToken, async (req, res) => {
       buzzMessage: buzzMessage
     });
   } catch (error) {
-    console.error('Error sending chat message:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to send message', error);
   }
 });
 
 // Add reaction to a message
-router.post('/:hiveId/messages/:messageId/reactions', authenticateToken, async (req, res) => {
+router.post('/:hiveId/messages/:messageId/reactions', authenticateToken, requireHiveMember('hiveId'), async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.user.email });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
+    const { user, hive } = req.hiveContext;
 
     const { emoji } = req.body;
-    if (!emoji) {
+    if (typeof emoji !== 'string' || !emoji || emoji.length > 16) {
       return res.status(400).json({ error: 'Emoji is required' });
     }
-
-    const message = await Chat.findById(req.params.messageId);
-    if (!message) {
+    if (!isValidId(req.params.messageId)) {
       return res.status(404).json({ error: 'Message not found' });
     }
 
-    // Check if user is a member of the hive
-    const hive = await Hive.findById(message.hiveId);
-    if (!hive.members.some(id => id.toString() === user._id.toString())) {
-      return res.status(403).json({ error: 'You are not a member of this hive' });
+    // The message must belong to the hive the caller is a member of
+    const message = await Chat.findOne({ _id: req.params.messageId, hiveId: hive._id });
+    if (!message) {
+      return res.status(404).json({ error: 'Message not found' });
     }
 
     // Initialize reactions map if needed
@@ -255,7 +242,7 @@ router.post('/:hiveId/messages/:messageId/reactions', authenticateToken, async (
     message.reactions = new Map(Object.entries(reactionsObj));
 
     await message.save();
-    await message.populate('sender', 'name profilePhoto email');
+    await message.populate('sender', 'name profilePhoto');
 
     // Convert reactions Map to object for JSON response
     const messageObj = message.toObject();
@@ -265,70 +252,49 @@ router.post('/:hiveId/messages/:messageId/reactions', authenticateToken, async (
 
     res.json(messageObj);
   } catch (error) {
-    console.error('Error adding reaction:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to add reaction', error);
   }
 });
 
-// Clear all chat messages for a hive
-router.delete('/:hiveId', authenticateToken, async (req, res) => {
+// Clear all chat messages for a hive (hive creator only)
+router.delete('/:hiveId', authenticateToken, requireHiveMember('hiveId', { requireAdmin: true }), async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.user.email });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const hive = await Hive.findById(req.params.hiveId);
-    if (!hive) {
-      return res.status(404).json({ error: 'Hive not found' });
-    }
-
-    // Check if user is a member of the hive
-    if (!hive.members.some(id => id.toString() === user._id.toString())) {
-      return res.status(403).json({ error: 'You are not a member of this hive' });
-    }
-
     // Delete all chat messages for this hive
-    const result = await Chat.deleteMany({ hiveId: req.params.hiveId });
+    const result = await Chat.deleteMany({ hiveId: req.hiveContext.hive._id });
     
     res.json({ 
       message: 'Chat cleared successfully',
       deletedCount: result.deletedCount
     });
   } catch (error) {
-    console.error('Error clearing chat:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to clear chat', error);
   }
 });
 
 // Trigger Buzz for event follow-up (called when event is created)
-router.post('/:hiveId/event-followup/:eventId', authenticateToken, async (req, res) => {
+router.post('/:hiveId/event-followup/:eventId', authenticateToken, aiLimiter, requireHiveMember('hiveId'), async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.user.email });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+    const { hive } = req.hiveContext;
+    if (!isValidId(req.params.eventId)) {
+      return res.status(404).json({ error: 'Event not found' });
     }
 
-    const hive = await Hive.findById(req.params.hiveId);
-    if (!hive) {
-      return res.status(404).json({ error: 'Hive not found' });
-    }
-
-    const event = await Event.findById(req.params.eventId);
+    // The event must belong to this hive
+    const event = await Event.findOne({ _id: req.params.eventId, hiveID: hive._id });
     if (!event) {
       return res.status(404).json({ error: 'Event not found' });
     }
 
     // Generate follow-up question from Buzz
-    const followUp = await generateEventFollowUp(req.params.eventId);
+    const followUp = await generateEventFollowUp(event._id);
 
     if (followUp) {
       const buzzMessage = new Chat({
-        hiveId: req.params.hiveId,
+        hiveId: hive._id,
         sender: null,
         message: followUp,
         isBuzzMessage: true,
-        eventId: req.params.eventId,
+        eventId: event._id,
         metadata: {
           type: 'event_followup',
           eventTitle: event.title
@@ -341,8 +307,7 @@ router.post('/:hiveId/event-followup/:eventId', authenticateToken, async (req, r
       res.json({ message: 'No follow-up generated' });
     }
   } catch (error) {
-    console.error('Error generating event follow-up:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to generate follow-up', error);
   }
 });
 

@@ -21,6 +21,7 @@ Every value below is a placeholder. Keep real values in your host's secret or en
    MONGODB_URI=mongodb+srv://<db_user>:<db_password>@<cluster-host>/hivefive?retryWrites=true&w=majority
    FIREBASE_ADMIN_SDK=<service-account JSON minified to one line>
    FRONTEND_URL=https://<your-frontend-domain>
+   TRUST_PROXY=1                  # platform proxy in front; lets rate limiting see client IPs
    # optional
    GEMINI_API_KEY=<your-gemini-api-key>
    VERTEX_AI_PROJECT_ID=<your-gcp-project-id>

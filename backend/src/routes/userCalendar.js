@@ -1,5 +1,6 @@
 import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
+import { isValidId, sendError } from '../middleware/hiveAccess.js';
 import UserCalendarEvent from '../models/UserCalendarEvent.js';
 import User from '../models/User.js';
 
@@ -18,7 +19,7 @@ router.get('/', authenticateToken, async (req, res) => {
     let query = { userID: user._id };
     
     // Filter by date range if provided
-    if (startDate && endDate) {
+    if (typeof startDate === 'string' && typeof endDate === 'string') {
       query.startTime = {
         $gte: new Date(startDate),
         $lte: new Date(endDate)
@@ -31,8 +32,7 @@ router.get('/', authenticateToken, async (req, res) => {
 
     res.json(events);
   } catch (error) {
-    console.error('Error fetching calendar events:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to fetch calendar events', error);
   }
 });
 
@@ -42,6 +42,10 @@ router.get('/:id', authenticateToken, async (req, res) => {
     const user = await User.findOne({ email: req.user.email });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (!isValidId(req.params.id)) {
+      return res.status(404).json({ error: 'Event not found' });
     }
 
     const event = await UserCalendarEvent.findOne({
@@ -55,8 +59,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
 
     res.json(event);
   } catch (error) {
-    console.error('Error fetching calendar event:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to fetch calendar event', error);
   }
 });
 
@@ -101,8 +104,7 @@ router.post('/', authenticateToken, async (req, res) => {
     await event.save();
     res.status(201).json(event);
   } catch (error) {
-    console.error('Error creating calendar event:', error);
-    res.status(400).json({ error: error.message });
+    sendError(res, 400, 'Failed to create calendar event', error);
   }
 });
 
@@ -112,6 +114,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
     const user = await User.findOne({ email: req.user.email });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (!isValidId(req.params.id)) {
+      return res.status(404).json({ error: 'Event not found' });
     }
 
     const event = await UserCalendarEvent.findOne({
@@ -154,8 +160,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     await event.save();
     res.json(event);
   } catch (error) {
-    console.error('Error updating calendar event:', error);
-    res.status(400).json({ error: error.message });
+    sendError(res, 400, 'Failed to update calendar event', error);
   }
 });
 
@@ -165,6 +170,10 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     const user = await User.findOne({ email: req.user.email });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (!isValidId(req.params.id)) {
+      return res.status(404).json({ error: 'Event not found' });
     }
 
     const event = await UserCalendarEvent.findOneAndDelete({
@@ -178,8 +187,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 
     res.json({ message: 'Event deleted successfully' });
   } catch (error) {
-    console.error('Error deleting calendar event:', error);
-    res.status(500).json({ error: error.message });
+    sendError(res, 500, 'Failed to delete calendar event', error);
   }
 });
 

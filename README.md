@@ -151,7 +151,10 @@ Open http://localhost:3000, sign in with Google, create your profile, then creat
 | `FIREBASE_ADMIN_SDK` | One of these two | Service-account JSON, minified to one line (best for hosted deploys). | `{"type":"service_account",...}` |
 | `FIREBASE_ADMIN_SDK_PATH` | One of these two | Path to the service-account JSON file. | `./firebase-admin-sdk.json` |
 | `PORT` | No | API port. | `5001` |
-| `NODE_ENV` | No | `development` allows all CORS origins and returns error details. | `development` |
+| `NODE_ENV` | No | Defaults to `production` in `.env.example`. `development` allows **all** CORS origins and adds error details to 500 responses; use it only on your own machine (localhost:3000 is allowed either way). | `production` |
+| `TRUST_PROXY` | Behind a proxy | Number of reverse-proxy hops (usually `1` on Railway/Render/Heroku) so rate limiting sees real client IPs. Leave unset if clients connect directly. | `1` |
+| `API_RATE_LIMIT_PER_15_MIN` | No | Per-IP request limit for `/api` per 15 minutes. | `600` |
+| `CHAT_RATE_LIMIT_PER_MINUTE` | No | Per-user limit on chat posts (which can call Gemini/Vertex AI). | `20` |
 | `FRONTEND_URL` | In production | Comma-separated allowed CORS origins in addition to localhost:3000. | `https://<your-frontend-domain>` |
 | `GEMINI_API_KEY` | No | Enables Buzz through the Gemini API. | `<your-gemini-api-key>` |
 | `VERTEX_AI_PROJECT_ID` | No | GCP project for Vertex AI (Buzz) and Cloud Vision. | `<your-gcp-project-id>` |
@@ -208,7 +211,7 @@ All routes are under `/api` and require `Authorization: Bearer <Firebase ID toke
 
 The frontend is a static Vite build (Vercel or Netlify; configs included) and the backend is a long-running Node server (Railway, Render, Fly, a VM, or the included `Dockerfile`). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for step-by-step notes. In short:
 
-1. Deploy the backend with the variables above, including `NODE_ENV=production` and `FRONTEND_URL=https://<your-frontend-domain>`.
+1. Deploy the backend with the variables above, including `NODE_ENV=production`, `FRONTEND_URL=https://<your-frontend-domain>` and, behind a platform proxy, `TRUST_PROXY=1`.
 2. Deploy `frontend/` with the `VITE_*` variables and `VITE_API_BASE_URL=https://<your-backend-domain>/api`.
 3. Add your frontend domain to Firebase **Authorized domains** and to your Maps key's referrer restrictions.
 
@@ -217,10 +220,13 @@ The frontend is a static Vite build (Vercel or Netlify; configs included) and th
 - **Google Calendar OAuth is incomplete.** `/api/calendar/callback` sits behind the same bearer-token middleware as the other routes, but Google's redirect does not carry that header, so the refresh token is never stored. The free/busy lookup and hive-agent scheduling are written, but they only take effect once that flow is reworked, for example by passing a signed `state` parameter. The built-in personal calendar works on its own.
 - **Chat is polled**, not pushed (TanStack Query refetches every 3 s).
 - **Gallery sentiment** uses Cloud Vision only when Google Cloud credentials are configured; otherwise it stores a fixed mock score.
-- This is a student project: there are no automated tests, and the code favors verbose logging over hardening.
-- Several read endpoints (`GET /hives/:id`, `/events/:id`, `/events/hive/:hiveId`, `/media/...`, `/users/:id`) return data to any signed-in user without checking hive membership, and `PUT /events/:id` applies the request body directly. Add membership checks and a field whitelist before deploying for real users.
-- Firebase Storage rules let any authenticated user read and write any hive's media; scope them to hive members.
-- Some error responses include internal error messages, and there is no rate limiting or `helmet`.
+- This is a student project: there are no automated tests.
+- **Access control lives in the API.** Hive, event, media and chat routes check hive membership through one shared helper (`backend/src/middleware/hiveAccess.js`); non-members get 404. `GET /users/:id` returns your full profile to you, a public subset (name, photo, major, hobbies) to people who share a hive with you, and 404 to everyone else. Only an event's creator (or the hive creator) can edit or delete it, and edits are limited to title, description, location and times. Only the hive creator can change hive settings, add members or clear the chat; hives created before the `createdBy` field existed treat their first member as the creator.
+- **Members are added without consent.** A hive creator can add any registered user by email (at creation or later); there is no invite/accept flow, and the added user's name, photo, major and hobbies become visible to that hive.
+- **Storage reads are not hive-scoped.** Firebase Storage rules can't see hive membership (it lives in MongoDB), so any signed-in user can read a file whose path they know, and anyone holding a download URL (which embeds a token) can fetch it without signing in. Writes and deletes are limited to the uploader's own `{uid}` path, and the API only records file URLs under the caller's uid for that hive. Scoping reads would need custom claims or serving files through the API. Files uploaded before the path change are read-only.
+- **Rate limits are in-memory.** `express-rate-limit` uses its default memory store, so limits reset on restart and aren't shared across instances; use a shared store (e.g. Redis) if you scale out.
+- **Verbose logging remains** in places (swipe flow, Buzz service, upload steps). Emails, uids, request bodies, download URLs and chat text are no longer logged, but review logs before handling real user data.
+- Reaction clips and swipe emotion data are stored as sent by the client; the API caps their size but can't verify them.
 
 ## Privacy note
 

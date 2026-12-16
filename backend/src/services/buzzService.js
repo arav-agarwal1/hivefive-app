@@ -149,7 +149,7 @@ try {
  */
 async function buildHiveContext(hiveId) {
   try {
-    const hive = await Hive.findById(hiveId).populate('members', 'name email major hobbies');
+    const hive = await Hive.findById(hiveId).populate('members', 'name major hobbies');
     if (!hive) return null;
 
     // Get recent events (last 30 days)
@@ -326,7 +326,6 @@ function extractCategory(title) {
 export async function generateBuzzResponse(hiveId, conversationHistory, userMessage, userId) {
   try {
     console.log('🤖 Generating Buzz response for hive:', hiveId);
-    console.log('📝 User message:', userMessage);
     console.log('🔑 Generative model available:', !!generativeModel);
     console.log('🔑 Using API key:', useApiKey);
     

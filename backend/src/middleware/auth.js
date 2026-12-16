@@ -30,7 +30,8 @@ function initializeFirebase() {
         console.log('Firebase Admin initialized from environment variable');
         return;
       } catch (parseError) {
-        console.error('Error parsing FIREBASE_ADMIN_SDK environment variable:', parseError.message);
+        // Don't log parseError.message: newer Node versions quote part of the (secret) input.
+        console.error('Error parsing FIREBASE_ADMIN_SDK environment variable: not valid service-account JSON');
       }
     }
     
@@ -48,7 +49,7 @@ function initializeFirebase() {
         console.log('Firebase Admin initialized from file path');
         return;
       } catch (fileError) {
-        console.error('Error reading Firebase Admin SDK file:', fileError.message);
+        console.error('Error reading Firebase Admin SDK file:', fileError.code || fileError.name);
       }
     }
     
@@ -101,35 +102,32 @@ export const authenticateToken = async (req, res, next) => {
 
   // Check if Firebase is properly initialized
   if (!admin.apps.length) {
-    console.error('❌ Firebase Admin not initialized');
-    console.error('Available env vars:', {
-      hasFirebaseAdminSDK: !!process.env.FIREBASE_ADMIN_SDK,
-      hasFirebaseAdminSDKPath: !!process.env.FIREBASE_ADMIN_SDK_PATH,
-      hasGoogleAppCredentials: !!process.env.GOOGLE_APPLICATION_CREDENTIALS,
-      nodeEnv: process.env.NODE_ENV
-    });
-    return res.status(500).json({ 
-      error: 'Server configuration error: Firebase Admin not initialized',
-      details: 'Please check server logs for Firebase Admin initialization errors'
-    });
+    // Details are logged at startup by initializeFirebase(); don't expose config to clients.
+    console.error('Firebase Admin not initialized; rejecting authenticated request');
+    return res.status(500).json({ error: 'Server configuration error' });
   }
 
   try {
     const authHeader = req.headers.authorization;
     
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      console.log('⚠️ No authorization header found');
       return res.status(401).json({ error: 'No token provided' });
     }
 
     const token = authHeader.split(' ')[1];
     if (!token) {
-      console.log('⚠️ Token is empty');
       return res.status(401).json({ error: 'Invalid token format' });
     }
 
     const decodedToken = await admin.auth().verifyIdToken(token);
-    
+
+    // Accounts are keyed by email, so only accept verified emails (Google
+    // sign-in always provides one). Otherwise an unverified email/password
+    // account could claim someone else's address if that provider is enabled.
+    if (!decodedToken.email || decodedToken.email_verified !== true) {
+      return res.status(403).json({ error: 'A verified email address is required' });
+    }
+
     req.user = {
       uid: decodedToken.uid,
       email: decodedToken.email
@@ -137,11 +135,7 @@ export const authenticateToken = async (req, res, next) => {
     
     next();
   } catch (error) {
-    console.error('❌ Authentication error:', {
-      message: error.message,
-      code: error.code,
-      stack: error.stack
-    });
+    console.error('Authentication error:', error.code || error.message);
     
     if (error.code === 'auth/id-token-expired') {
       return res.status(401).json({ error: 'Token expired. Please sign in again.' });
@@ -151,9 +145,6 @@ export const authenticateToken = async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid token format' });
     }
     
-    return res.status(401).json({ 
-      error: 'Invalid token',
-      details: error.message 
-    });
+    return res.status(401).json({ error: 'Invalid token' });
   }
 };

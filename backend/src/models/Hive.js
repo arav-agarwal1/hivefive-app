@@ -17,6 +17,12 @@ const hiveSchema = new mongoose.Schema({
       message: 'Hive must have at least 2 members'
     }
   },
+  // Hive creator; acts as the hive admin (settings, adding members, clearing chat).
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now

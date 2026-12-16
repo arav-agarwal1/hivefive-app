@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import { sanitizeInput } from './middleware/sanitize.js';
 import { connectDB } from './config/database.js';
 import userRoutes from './routes/users.js';
 import hiveRoutes from './routes/hives.js';
@@ -15,6 +18,22 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const isDevelopment = process.env.NODE_ENV === 'development';
+
+// Behind a reverse proxy (Railway, Render, Heroku...) set TRUST_PROXY=1 so rate
+// limiting sees real client IPs. Leave unset when the app is exposed directly,
+// otherwise clients could spoof X-Forwarded-For to dodge the limiter.
+if (process.env.TRUST_PROXY) {
+  const hops = Number(process.env.TRUST_PROXY);
+  app.set('trust proxy', Number.isNaN(hops) ? process.env.TRUST_PROXY : hops);
+}
+app.disable('x-powered-by');
+
+// Security headers. This is a JSON API consumed from another origin, so allow
+// cross-origin reads of its responses (CORS still decides who may call it).
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
 
 // Middleware
 // Deployed frontend origins come from FRONTEND_URL (comma-separated).
@@ -35,13 +54,12 @@ app.use(cors({
     // Check if origin is in allowed list
     if (uniqueOrigins.indexOf(origin) !== -1) {
       callback(null, true);
-    } else if (process.env.NODE_ENV === 'development') {
-      // In development, allow all origins
+    } else if (isDevelopment) {
+      // In development, allow all origins. Never run with NODE_ENV=development in production.
       callback(null, true);
     } else {
-      console.log('CORS blocked origin:', origin);
-      console.log('Allowed origins:', uniqueOrigins);
-      callback(new Error('Not allowed by CORS'));
+      console.warn('CORS blocked origin:', origin);
+      callback(null, false);
     }
   },
   credentials: true,
@@ -49,8 +67,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
   exposedHeaders: ['Content-Type', 'Authorization']
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+// Strip "$"-prefixed and dotted keys from body/query (NoSQL operator injection).
+app.use(sanitizeInput);
 
 // Health check (before routes)
 app.get('/api/health', (req, res) => {
@@ -59,6 +79,16 @@ app.get('/api/health', (req, res) => {
 
 // Database connection
 connectDB();
+
+// General API rate limit (per IP). The AI-backed chat endpoints have a stricter
+// per-user limit in routes/chat.js.
+app.use('/api', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.API_RATE_LIMIT_PER_15_MIN) || 600,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please try again later.' }
+}));
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -72,10 +102,12 @@ app.use('/api/chat', chatRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ 
-    error: 'Something went wrong!',
-    message: process.env.NODE_ENV === 'development' ? err.message : undefined
+  // Body-parser errors (malformed JSON, payload too large) carry a 4xx status.
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error(err.stack);
+  res.status(status).json({
+    error: status === 413 ? 'Request body too large' : status < 500 ? 'Bad request' : 'Something went wrong!',
+    message: isDevelopment ? err.message : undefined
   });
 });
 

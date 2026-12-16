@@ -61,17 +61,9 @@ function EventSwipe({ event, onSwiped, fullScreen = false }) {
             }
           }
           
-          console.log('Uploading reaction video:', {
-            uid: currentUser.uid,
-            email: currentUser.email,
-            fileName: reactionFile.name,
-            fileType: reactionFile.type,
-            fileSize: reactionFile.size,
-            hasToken: !!token
-          });
-
           const sanitizedFileName = reactionFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-          const fileRef = ref(storage, `reactions/${event.hiveID}/${event._id}/${Date.now()}_${sanitizedFileName}`);
+          // Path must include the uploader's uid (see firebase-storage.rules)
+          const fileRef = ref(storage, `reactions/${event.hiveID}/${event._id}/${currentUser.uid}/${Date.now()}_${sanitizedFileName}`);
           
           // Ensure content type is set correctly - Firebase Storage rules require video/*
           // Default to video/webm if type is not set or invalid
@@ -90,12 +82,6 @@ function EventSwipe({ event, onSwiped, fullScreen = false }) {
               uploadedAt: new Date().toISOString()
             }
           };
-
-          console.log('Uploading with metadata:', {
-            path: `reactions/${event.hiveID}/${event._id}/${sanitizedFileName}`,
-            contentType: contentType,
-            size: reactionFile.size
-          });
 
           await uploadBytes(fileRef, reactionFile, metadata);
           const fileURL = await getDownloadURL(fileRef);
@@ -116,7 +102,6 @@ function EventSwipe({ event, onSwiped, fullScreen = false }) {
             mediaId: reactionMediaId,
             eventId: event._id,
             hiveId: event.hiveID,
-            fileURL: fileURL,
             isReaction: true,
             emotionData: emotionData ? 'present' : 'missing'
           });
@@ -152,8 +137,6 @@ function EventSwipe({ event, onSwiped, fullScreen = false }) {
         reactionMediaId: reactionMediaId || null,
         gpsData: null
       };
-      
-      console.log('Swipe request payload:', JSON.stringify(swipeData, null, 2));
       
       return api.post(`/events/${event._id}/swipe`, swipeData);
     },

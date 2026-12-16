@@ -114,7 +114,7 @@ export async function analyzeMediaSentiment(fileURL, fileType) {
       overallSentiment: 0.5,
       emotions: [],
       confidence: 0.3,
-      error: error.message
+      error: 'analysis_failed'
     };
   }
 }
